@@ -1,0 +1,657 @@
+openapi: 3.0.3
+info:
+  title: Movie Watchlist API
+  description: >
+    API for user authentication, movie catalog management, and personal
+    watchlists. Users register/log in, browse and (as an admin/creator)
+    manage movies, and track movies they plan to watch, are watching,
+    have completed, or dropped.
+  version: 1.0.0
+  contact:
+    name: Backend-development repo
+    url: https://github.com/britahaine/Backend-development
+servers:
+  - url: http://localhost:3000
+    description: Local development
+
+tags:
+  - name: Auth
+    description: Registration, login, and session management
+  - name: Movies
+    description: >
+      Movie catalog CRUD. NOTE: routes currently exist as stubs in the repo
+      (src/routes/movieRoutes.js) — this section documents the intended
+      contract, matching the existing Zod validators and Prisma Movie model,
+      as the target for implementation.
+  - name: Watchlist
+    description: Per-user movie watchlist (requires authentication)
+
+security:
+  - bearerAuth: []
+  - cookieAuth: []
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              name: Jane Doe
+              email: jane@example.com
+              password: secret123
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: User already exists with this email, or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: jane@example.com
+              password: secret123
+      responses:
+        '201':
+          description: Login successful (returns token and sets jwt cookie)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out the current user
+      description: Clears the jwt cookie.
+      responses:
+        '200':
+          description: Logged out successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleSuccess'
+
+  /movies:
+    get:
+      tags: [Movies]
+      summary: List movies
+      security: []
+      description: >
+        **Not yet implemented** — current route returns `{ "httpMethod": "get" }`.
+        Intended: paginated list of movies from the catalog.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: genre
+          in: query
+          schema:
+            type: string
+          description: Filter by genre
+      responses:
+        '200':
+          description: A list of movies
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  results:
+                    type: integer
+                  data:
+                    type: object
+                    properties:
+                      movies:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Movie'
+    post:
+      tags: [Movies]
+      summary: Create a movie
+      description: >
+        **Not yet implemented** — current route returns `{ "httpMethod": "post" }`.
+        Intended: creates a movie owned by the authenticated user, validated
+        by `createMovieSchema`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMovieRequest'
+            example:
+              title: Inception
+              releaseYear: 2010
+              overview: A thief who steals corporate secrets through dream-sharing technology.
+              genres: [Sci-Fi, Thriller]
+              runtime: 148
+              posterUrl: https://example.com/inception.jpg
+      responses:
+        '201':
+          description: Movie created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      movie:
+                        $ref: '#/components/schemas/Movie'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /movies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Movies]
+      summary: Get a movie by ID
+      security: []
+      description: "**Not yet implemented.**"
+      responses:
+        '200':
+          description: Movie found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      movie:
+                        $ref: '#/components/schemas/Movie'
+        '404':
+          description: Movie not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Movies]
+      summary: Update a movie
+      description: >
+        **Not yet implemented.** Intended: validated by `updateMovieSchema`,
+        restricted to the movie's creator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMovieRequest'
+      responses:
+        '200':
+          description: Movie updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      movie:
+                        $ref: '#/components/schemas/Movie'
+        '403':
+          description: Not allowed to update this movie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Movie not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Movies]
+      summary: Delete a movie
+      description: "**Not yet implemented.** Intended: restricted to the movie's creator."
+      responses:
+        '200':
+          description: Movie deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleSuccess'
+        '403':
+          description: Not allowed to delete this movie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Movie not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /watchlist:
+    post:
+      tags: [Watchlist]
+      summary: Add a movie to the authenticated user's watchlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddToWatchlistRequest'
+            example:
+              movieId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              status: PLANNED
+              rating: 8
+              notes: Recommended by a friend
+      responses:
+        '201':
+          description: Movie added to watchlist
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: Success
+                  data:
+                    type: object
+                    properties:
+                      watchlistItem:
+                        $ref: '#/components/schemas/WatchlistItem'
+        '400':
+          description: Movie already in the watchlist, or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Movie not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /watchlist/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Watchlist item ID (not the movie ID)
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [Watchlist]
+      summary: Update a watchlist item
+      description: Update status, rating, and/or notes. Owner-only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWatchlistItemRequest'
+            example:
+              status: watching
+              rating: 9
+              notes: Really enjoying this one
+      responses:
+        '200':
+          description: Watchlist item updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: object
+                    properties:
+                      watchlistItem:
+                        $ref: '#/components/schemas/WatchlistItem'
+        '401':
+          description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not allowed to update this watchlist item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Watchlist item not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Watchlist]
+      summary: Remove a movie from the watchlist
+      description: Owner-only.
+      responses:
+        '200':
+          description: Movie removed from watchlist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimpleSuccess'
+        '401':
+          description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not allowed to update this watchlist item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Watchlist item not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Send as `Authorization: Bearer <token>`"
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: jwt
+      description: httpOnly cookie set automatically on register/login
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 2
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        data:
+          type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/UserPublic'
+            token:
+              type: string
+              description: JWT (also set as an httpOnly `jwt` cookie)
+
+    UserPublic:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+
+    Movie:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        overview:
+          type: string
+          nullable: true
+        releaseYear:
+          type: integer
+        genres:
+          type: array
+          items:
+            type: string
+        runtime:
+          type: integer
+          nullable: true
+          description: Minutes
+        posterUrl:
+          type: string
+          format: uri
+          nullable: true
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateMovieRequest:
+      type: object
+      required: [title, releaseYear]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        releaseYear:
+          type: integer
+          minimum: 1888
+        overview:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+        runtime:
+          type: integer
+          minimum: 1
+        posterUrl:
+          type: string
+          format: uri
+
+    UpdateMovieRequest:
+      type: object
+      description: All fields optional; only provided fields are updated.
+      properties:
+        title:
+          type: string
+          minLength: 1
+        releaseYear:
+          type: integer
+          minimum: 1888
+        overview:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+        runtime:
+          type: integer
+          minimum: 1
+        posterUrl:
+          type: string
+          format: uri
+
+    WatchlistItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        movieId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/WatchlistStatus'
+        rating:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 10
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    WatchlistStatus:
+      type: string
+      enum: [PLANNED, WATCHING, COMPLETED, DROPPED]
+
+    AddToWatchlistRequest:
+      type: object
+      required: [movieId]
+      properties:
+        movieId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/WatchlistStatus'
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+        notes:
+          type: string
+
+    UpdateWatchlistItemRequest:
+      type: object
+      description: All fields optional; only provided fields are updated.
+      properties:
+        status:
+          type: string
+          description: Case-insensitive; normalized to uppercase server-side.
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+        notes:
+          type: string
+
+    SimpleSuccess:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+          example: error
