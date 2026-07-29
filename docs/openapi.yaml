@@ -11,8 +11,9 @@ info:
     name: Backend-development repo
     url: https://github.com/britahaine/Backend-development
 servers:
-  - url: http://localhost:3000
-    description: Local development
+  -  url: https://api.britah.me
+     description: Production server
+    
 
 tags:
   - name: Auth
